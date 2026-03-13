@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistant Correction – Bac Pro MCV 2022</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --blue-dark: #0f2940;
+    --blue-mid: #1a4a7a;
+    --blue-accent: #2e75b6;
+    --blue-light: #60a5fa;
+    --green: #34d399;
+    --nt-color: #c0392b; --nt-bg: #fdf0ee; --nt-border: #e8b4ae; --nt-text: #7b241c;
+    --n1-color: #d35400; --n1-bg: #fef5ec; --n1-border: #f5cba7; --n1-text: #784212;
+    --n2-color: #b7950b; --n2-bg: #fefde7; --n2-border: #f7dc6f; --n2-text: #6d4c07;
+    --n3-color: #1e8449; --n3-bg: #eafaf1; --n3-border: #a9dfbf; --n3-text: #145a32;
+    --n4-color: #1a5276; --n4-bg: #eaf2fb; --n4-border: #85c1e9; --n4-text: #1a5276;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f2940 0%, #1a4a7a 50%, #0d3460 100%);
+    min-height: 100vh;
+    color: #1a1a1a;
+  }
+
+  /* TOP BAR */
+  #topbar {
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 100;
+  }
+  #topbar .brand { color:#fff; }
+  #topbar .brand strong { display:block; font-size:15px; }
+  #topbar .brand small { font-size:11px; color:#93c5fd; }
+  #student-input {
+    flex: 1; min-width: 160px; max-width: 280px;
+    padding: 8px 14px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.1); color: #fff;
+    font-size: 13px; outline: none;
+  }
+  #student-input::placeholder { color: rgba(255,255,255,0.45); }
+  .progress-wrap { display:flex; flex-direction:column; gap:4px; min-width:150px; }
+  .progress-labels { display:flex; justify-content:space-between; }
+  .progress-labels span { font-size:11px; color:#93c5fd; }
+  .progress-labels strong { font-size:11px; color:#fff; }
+  .progress-bar { background:rgba(255,255,255,0.15); border-radius:4px; height:6px; }
+  .progress-fill {
+    height:100%; border-radius:4px;
+    background: linear-gradient(90deg, #60a5fa, #34d399);
+    transition: width 0.3s ease;
+  }
+  .score-box {
+    background:rgba(255,255,255,0.15); border-radius:10px;
+    padding: 8px 18px; text-align:center;
+  }
+  .score-box .score-val { color:#34d399; font-size:22px; font-weight:900; line-height:1; }
+  .score-box .score-label { color:#93c5fd; font-size:10px; }
+  .btn-summary {
+    padding: 9px 16px; border-radius:8px;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.1); color:#fff;
+    cursor:pointer; font-size:12px;
+    transition: background 0.2s;
+  }
+  .btn-summary:hover { background:rgba(255,255,255,0.18); }
+  .btn-export {
+    padding: 9px 20px; border-radius:8px; border:none;
+    background: linear-gradient(135deg, #34d399, #059669);
+    color:#fff; cursor:pointer; font-size:12px; font-weight:700;
+    transition: opacity 0.2s;
+  }
+  .btn-export:hover { opacity:0.88; }
+  .btn-export:disabled { background:#94a3b8; cursor:not-allowed; }
+
+  /* SUMMARY */
+  #summary-panel {
+    background:rgba(255,255,255,0.08);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding: 16px 24px;
+    display: none;
+  }
+  #summary-panel.open { display:block; }
+  .summary-cards { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .summary-card {
+    background:rgba(255,255,255,0.1); border-radius:10px;
+    padding:12px 18px; min-width:180px;
+  }
+  .summary-card .sc-label { color:#93c5fd; font-size:11px; margin-bottom:4px; }
+  .summary-card .sc-score { color:#fff; font-weight:700; font-size:18px; }
+  .summary-card .sc-score span { color:#93c5fd; font-size:12px; }
+  .summary-card .sc-sub { color:#64748b; font-size:11px; }
+  .summary-card.green { background:rgba(52,211,153,0.15); }
+  .summary-card.green .sc-score { font-size:28px; font-weight:900; }
+  .q-pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .q-pill {
+    padding: 4px 10px; border-radius:20px; border:none;
+    font-size:11px; font-weight:600; cursor:pointer;
+    background: rgba(255,255,255,0.1); color:#93c5fd;
+    transition: all 0.15s;
+  }
+  .q-pill:hover { background:rgba(255,255,255,0.2); }
+
+  /* MAIN */
+  #main { max-width:980px; margin:0 auto; padding:24px 16px; }
+
+  /* TABS */
+  .mission-tabs { display:flex; gap:10px; margin-bottom:20px; }
+  .mission-tab {
+    flex:1; padding:14px 16px;
+    border-radius:12px; cursor:pointer;
+    border: 2px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.06);
+    color:#fff; text-align:left;
+    transition: all 0.2s;
+  }
+  .mission-tab.active {
+    border-color: #60a5fa;
+    background: rgba(96,165,250,0.2);
+  }
+  .mission-tab strong { display:block; font-size:13px; }
+  .mission-tab small { font-size:11px; color:#93c5fd; display:block; margin-top:2px; }
+  .mission-tab .tab-footer {
+    display:flex; justify-content:space-between;
+    margin-top:8px;
+  }
+  .mission-tab .tab-footer span { font-size:11px; color:#64748b; }
+  .mission-tab .tab-footer strong { font-size:12px; font-weight:700; color:#34d399; }
+
+  /* ACTIVITY GROUP */
+  .activity-group { margin-bottom:24px; }
+  .activity-header {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:12px; padding:10px 16px;
+    background:rgba(96,165,250,0.15);
+    border-radius:10px; border-left:4px solid #60a5fa;
+  }
+  .activity-header span { color:#60a5fa; font-weight:700; font-size:13px; flex:1; }
+  .activity-header em { color:#93c5fd; font-size:11px; font-style:normal; }
+
+  /* QUESTION CARD */
+  .q-card {
+    border: 1.5px solid #e5e7eb;
+    border-radius:14px; background:#fff;
+    margin-bottom:10px; overflow:hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    transition: all 0.2s;
+  }
+  .q-card.active {
+    border-color: #2e75b6;
+    background: #f0f7ff;
+    box-shadow: 0 4px 20px rgba(46,117,182,0.12);
+  }
+  .q-card.scored { border-color:#b0c4de; }
+
+  .q-header {
+    display:flex; align-items:flex-start; gap:12px;
+    padding:14px 18px; cursor:pointer;
+  }
+  .q-badge {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:36px; height:36px; border-radius:8px;
+    background:#e5e7eb; color:#fff;
+    font-weight:800; font-size:12px; flex-shrink:0;
+    margin-top:1px;
+  }
+  .q-header-info { flex:1; min-width:0; }
+  .q-header-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .q-num { font-weight:700; color:#1a3a5c; font-size:13px; }
+  .q-level-badge {
+    font-size:11px; font-weight:600;
+    padding: 2px 8px; border-radius:20px;
+  }
+  .q-pts { margin-left:auto; font-size:12px; font-weight:700; color:#1a5276; white-space:nowrap; }
+  .q-label { margin-top:4px; font-size:12px; color:#555; line-height:1.45; }
+  .q-chevron { color:#94a3b8; font-size:18px; flex-shrink:0; padding-top:2px; }
+
+  /* BODY */
+  .q-body { padding:0 18px 18px; }
+  details.elements-box { margin-bottom:14px; }
+  details.elements-box summary {
+    cursor:pointer; font-size:12px; font-weight:600;
+    color:#2e75b6; padding:8px 0; user-select:none;
+    list-style:none;
+  }
+  details.elements-box summary::-webkit-details-marker { display:none; }
+  .elements-content {
+    background:#f8fafd; border:1px solid #c8dff5;
+    border-radius:8px; padding:10px 14px; margin-top:6px;
+  }
+  .elements-content p { margin:2px 0; font-size:11.5px; color:#1a3a5c; line-height:1.5; }
+
+  .levels-label { margin:0 0 10px; font-size:12px; font-weight:600; color:#444; }
+
+  /* LEVEL BUTTONS GRID */
+  .levels-grid {
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap:8px;
+  }
+  .level-btn {
+    display:flex; flex-direction:column; gap:6px;
+    padding:12px 14px;
+    border-radius:10px; cursor:pointer;
+    text-align:left; transition:all 0.15s;
+    background:#fafafa;
+  }
+  .level-btn:hover { filter:brightness(0.97); }
+  .level-btn.selected { transform:scale(1.01); }
+  .level-btn-top { display:flex; align-items:center; gap:8px; }
+  .level-short {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:28px; height:28px; border-radius:6px;
+    font-weight:700; font-size:12px; flex-shrink:0;
+  }
+  .level-name { font-weight:700; font-size:13px; }
+  .level-check { margin-left:auto; font-size:16px; }
+  .level-desc { font-size:11.5px; line-height:1.55; }
+
+  /* TIP */
+  .level-tip {
+    margin-top:12px; padding:10px 14px;
+    background:#fffde7; border:1px solid #f7dc6f;
+    border-radius:8px;
+  }
+  .level-tip p { font-size:11.5px; color:#6d4c07; line-height:1.5; }
+
+  /* TOAST */
+  #toast {
+    position:fixed; bottom:30px; left:50%; transform:translateX(-50%);
+    background:#1a3a5c; color:#fff; padding:10px 22px;
+    border-radius:24px; font-size:13px; font-weight:600;
+    box-shadow:0 4px 20px rgba(0,0,0,0.3);
+    opacity:0; transition:opacity 0.3s; pointer-events:none;
+    z-index:999;
+  }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="brand">
+    <strong>✏️ Assistant de correction</strong>
+    <small>Bac Pro MCV – Day by Day 2022 · E2</small>
+  </div>
+  <input id="student-input" type="text" placeholder="Nom de l'élève…">
+  <div class="progress-wrap">
+    <div class="progress-labels">
+      <span>Progression</span>
+      <strong id="prog-count">0/19</strong>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+  <div class="score-box">
+    <div class="score-val" id="score-val">0</div>
+    <div class="score-label">/20</div>
+  </div>
+  <button class="btn-summary" onclick="toggleSummary()">Voir synthèse</button>
+  <button class="btn-export" id="btn-export" onclick="exportPDF()">📄 Exporter PDF élève</button>
+</div>
+
+<!-- SUMMARY -->
+<div id="summary-panel">
+  <div class="summary-cards" id="summary-cards"></div>
+  <div class="q-pills" id="q-pills"></div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="mission-tabs" id="mission-tabs"></div>
+  <div id="questions-container"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const LEVEL_META = {
+  NT: { label:"Non traité",  short:"NT", color:"#c0392b", bg:"#fdf0ee", border:"#e8b4ae", text:"#7b241c" },
+  1:  { label:"Niveau 1",    short:"N1", color:"#d35400", bg:"#fef5ec", border:"#f5cba7", text:"#784212" },
+  2:  { label:"Niveau 2",    short:"N2", color:"#b7950b", bg:"#fefde7", border:"#f7dc6f", text:"#6d4c07" },
+  3:  { label:"Niveau 3",    short:"N3", color:"#1e8449", bg:"#eafaf1", border:"#a9dfbf", text:"#145a32" },
+  4:  { label:"Niveau 4",    short:"N4", color:"#1a5276", bg:"#eaf2fb", border:"#85c1e9", text:"#1a5276" },
+};
+
+const MISSIONS = [
+  { id:"M1", label:"Mission 1", title:"Développer l'assortiment de Day by Day Bordeaux" },
+  { id:"M2", label:"Mission 2", title:"Recruter des clients plus jeunes en valorisant l'expérience d'achat" },
+];
+
+const QUESTIONS = [
+
+  // ─── MISSION 1 ────────────────────────────────────────────────────────────
+
+  { id:"1.1", mission:"M1", activity:"Activité 1 – Analyser l'assortiment épicerie sucrée", maxScore:2,
+    label:"Calculer et analyser les taux de réalisation des objectifs de ventes pour chaque produit de l'univers épicerie sucrée. Arrondir à l'entier supérieur le plus proche.",
+    elements:"Formule : Taux de réalisation = (CA réalisé / CA prévu) × 100\n\nRésultats (corrigé officiel) :\n• Confiseries : 80 203,50 / 79 665,92 = 101 %\n• Fruits secs : 52 442,10 / 37 343,40 = 141 %\n• Gâteaux secs : 93 570,75 / 87 134,60 = 107 %\n• Céréales : 41 128,65 / 44 812,08 = 92 %\n• CA total HT : 267 345 / 248 956 = 107 %\n\nAnalyse (corrigé officiel) :\nLes gâteaux secs sont les produits les plus représentatifs dans le CA HT 2021 (35%), suivis des confiseries. Tous les produits ont dépassé les objectifs fixés en termes de CA, hormis les céréales (92%).",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève recopie les chiffres du tableau sans effectuer de calcul, ou utilise une formule incorrecte (ex : CA prévu / CA réalisé). Aucune analyse.",
+      2:"L'élève calcule correctement 2 ou 3 taux mais commet des erreurs sur les autres. Pas d'analyse, ou analyse limitée à « tout va bien ».",
+      3:"L'élève calcule les 5 taux correctement (101%, 141%, 107%, 92%, 107%) et fournit une analyse partielle : identifie les céréales comme seul produit sous objectif, ou cite la part des gâteaux secs, mais pas les deux.",
+      4:"L'élève calcule les 5 taux corrects et rédige une analyse complète conforme au corrigé : gâteaux secs = produit le plus représentatif (35% du CA), tous les produits dépassent les objectifs sauf les céréales (92%)."
+    },
+    tips:{ 1:"Pour N2 : appliquer la formule CA réalisé / CA prévu × 100. Bien lire les colonnes du tableau (prévu puis réalisé).", 2:"Pour N3 : calculer les 5 taux et identifier l'unique produit sous objectif (les céréales à 92%).", 3:"Pour N4 : compléter l'analyse avec la part des gâteaux secs dans le CA total (35%) et nommer la première famille (confiseries)." } },
+
+  { id:"1.2", mission:"M1", activity:"Activité 1 – Analyser l'assortiment épicerie sucrée", maxScore:2,
+    label:"À partir de la ressource A2 et de vos connaissances, relever au moins 4 tendances de consommation.",
+    elements:"Réponse attendue (corrigé officiel — tout élément bleu) :\n\nTrois quarts des Français déclarent avoir changé leurs habitudes alimentaires en deux ans. +20 %, pour peser près de 1,3 milliard d'euros.\nLa consommation de céréales au petit déjeuner stagne, à un peu moins de 2 kg par an, trois fois moins qu'en Grande-Bretagne.\nChangement d'habitudes de consommation : céréales moins sucrées, plus saines.\nUn tiers des foyers n'en consomme même jamais.\nLe local et le naturel sont privilégiés.\n\n⚠️ Accepter toute tendance cohérente issue de la ressource A2.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève cite 1 tendance très vague, sans lien avec la ressource A2. Exemple : « Les gens font attention à leur santé. »",
+      2:"L'élève cite 2 tendances issues de la ressource A2, partiellement formulées ou peu précises.",
+      3:"L'élève relève 3 ou 4 tendances correctes issues de la ressource A2. Formulation acceptable même si une tendance manque de précision ou de données chiffrées.",
+      4:"L'élève relève au moins 4 tendances claires et précises issues de la ressource A2 (ex : stagnation consommation, montée du sain, valorisation local/naturel, changement habitudes). Réponse structurée, données chiffrées utilisées."
+    },
+    tips:{ 1:"Pour N2 : lire la ressource A2 et relever des phrases qui décrivent ce que font ou veulent les consommateurs.", 2:"Pour N3 : 4 tendances distinctes, chacune issue de la ressource A2.", 3:"Pour N4 : utiliser des données chiffrées présentes dans la ressource (ex : 1,3 Md€, 2 kg/an, 3/4 des Français)." } },
+
+  { id:"1.3", mission:"M1", activity:"Activité 1 – Analyser l'assortiment épicerie sucrée", maxScore:2,
+    label:"Indiquer 4 évolutions de l'offre de céréales petit déjeuner.",
+    elements:"Réponse attendue (corrigé officiel) :\n\nCroissance de 9 % des céréales en 2020 (690 millions d'euros au total), nouveaux entrants (petits producteurs locaux).\nDéveloppement de la filière bio par les grandes marques (Nestlé, Kellog's).\nProduits moins sucrés, moins salés avec plus de fibres.\nAdoption de pratiques plus vertueuses, inspirées de la certification Haute Valeur Environnementale (HVE).\nVolonté des offreurs de changer la mauvaise image nutritionnelle des céréales.\n\n⚠️ Accepter toute réponse cohérente issue de la ressource A2.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève confond évolutions de l'OFFRE (ce que font les fabricants) et tendances de consommation (ce que veulent les clients), ou cite des éléments hors ressource.",
+      2:"L'élève cite 2 évolutions correctes de l'offre issues de la ressource A2. La distinction offre/demande est à peu près respectée.",
+      3:"L'élève cite 3 ou 4 évolutions correctes. L'une peut être approximative ou peu précise, mais la logique offre est présente.",
+      4:"L'élève cite au moins 4 évolutions distinctes de l'offre, clairement issues de la ressource A2 (ex : nouveaux entrants, développement bio, moins sucré/salé, HVE, image nutritionnelle). Bien distinguées des tendances de consommation."
+    },
+    tips:{ 1:"Pour N2 : une évolution de l'offre = ce que font les producteurs/fabricants. Ex : ils développent le bio, ils réduisent le sucre.", 2:"Pour N3 : 4 évolutions distinctes, toutes issues du côté offre.", 3:"Pour N4 : utiliser les noms de marques ou données chiffrées de la ressource (Nestlé, Kellogg's, HVE, 690 millions €, 9%)." } },
+
+  { id:"1.4", mission:"M1", activity:"Activité 1 – Analyser l'assortiment épicerie sucrée", maxScore:2,
+    label:"À partir de l'enquête clients (NPS : le Net Promoter Score), identifier le frein d'achat et proposer une action correctrice visant à développer les ventes de l'univers épicerie sucrée.",
+    elements:"Réponse attendue (corrigé officiel) :\n\nLe frein d'achat est le PRIX, avec un taux de recommandation de 52 %.\n\nAction correctrice : Baisser les prix des céréales (qui représentent la majorité de l'offre produits de l'univers épicerie sucrée), changer de fournisseurs, de gammes de céréales, organiser des actions promotionnelles pour augmenter les ventes de l'univers petit déjeuner.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève identifie mal le frein (cite la qualité ou un autre critère) sans s'appuyer sur les NPS. Aucune action proposée.",
+      2:"L'élève identifie le frein prix (NPS 52%) mais sans le justifier par comparaison avec le NPS qualité. L'action proposée est vague ou absente.",
+      3:"L'élève identifie le frein prix en comparant les deux NPS (qualité 78% vs prix 52%) et propose une action cohérente avec le contexte Day by Day, même si peu développée.",
+      4:"L'élève identifie le frein prix avec justification explicite des deux NPS, puis propose une ou plusieurs actions concrètes conformes au corrigé (baisser les prix, changer de fournisseurs/gammes, actions promotionnelles). Réponse argumentée."
+    },
+    tips:{ 1:"Pour N2 : comparer les deux NPS du tableau de la ressource A3 : qualité = 78%, prix = 52%. C'est le prix qui freine.", 2:"Pour N3 : nommer les deux NPS explicitement et proposer une action liée au contexte vrac Day by Day.", 3:"Pour N4 : proposer une action opérationnelle précise parmi celles du corrigé (baisser les prix, changer de fournisseur ou de gamme, actions promo)." } },
+
+  { id:"2.1", mission:"M1", activity:"Activité 2 – Sélectionner de nouveaux fournisseurs", maxScore:2,
+    label:"Évaluer les trois fournisseurs en utilisant la méthode du scoring sous forme de tableau (Ressources A4 et A5).",
+    elements:"Résultats du scoring (corrigé officiel) :\n\n┌──────────────────────────────┬─────────────┬──────────────┬──────────────┐\n│ Critère (score max)          │ VRAC'N ROLL │ FABRIQUE     │ CÉRÉALES&CO  │\n├──────────────────────────────┼─────────────┼──────────────┼──────────────┤\n│ Anti gaspillage (3)          │ oui → 3     │ oui → 3      │ oui → 3      │\n│ Packaging silo 5 kg (2)      │ oui → 2     │ oui → 2      │ oui → 2      │\n│ Prix ≤ 6 € HT (4)            │ 6,20 € → 0  │ 5,81 € → 4   │ 4,60 € → 4   │\n│ Qualité adaptée (2)          │ oui → 2     │ oui → 2      │ non → 0      │\n│ Délai ≤ 5 j (1)              │ 6 j → 0     │ 4 j → 1      │ 3 j → 1      │\n│ Localisation Bordeaux (3)    │ Bordeaux → 3│ Bordeaux → 3 │ Toulouse → 0 │\n├──────────────────────────────┼─────────────┼──────────────┼──────────────┤\n│ TOTAL                        │ 10          │ 15           │ 10           │\n└──────────────────────────────┴─────────────┴──────────────┴──────────────┘",
+    levels:{
+      NT:"Aucun tableau fourni.",
+      1:"L'élève tente un tableau mais ignore les critères éliminatoires (ex : donne 4 à VRAC'N ROLL pour le prix à 6,20 €) ou utilise les mauvais coefficients.",
+      2:"L'élève construit un tableau avec les bons critères mais commet 2 ou 3 erreurs sur les scores (critères éliminatoires mal traités).",
+      3:"L'élève construit un tableau globalement correct avec 1 ou 2 erreurs mineures. Les totaux sont proches des valeurs exactes et le classement final est correct.",
+      4:"L'élève construit le tableau complet avec les 6 critères et les scores exacts : VRAC'N ROLL = 10, FABRIQUE À VRAC = 15, CÉRÉALES & CO = 10. Critères éliminatoires correctement traités (0 si non conforme)."
+    },
+    tips:{ 1:"Pour N2 : identifier les critères éliminatoires — si le critère n'est pas respecté, le score est 0 (ex : prix 6,20 € > 6 € → 0 ; délai 6 j > 5 j → 0 ; qualité non adaptée → 0 ; hors Bordeaux → 0).", 2:"Pour N3 : vérifier chaque critère fournisseur par fournisseur. Score total doit être 10/15/10.", 3:"Pour N4 : tableau complet et soigné, tous les critères renseignés, totaux exacts, critères éliminatoires bien identifiés." } },
+
+  { id:"2.2", mission:"M1", activity:"Activité 2 – Sélectionner de nouveaux fournisseurs", maxScore:2,
+    label:"Sélectionner le fournisseur approprié en argumentant ce choix.",
+    elements:"Réponse attendue (corrigé officiel) :\n\nLa Fabrique à Vrac est le fournisseur local retenu car il a le meilleur score en tenant compte des contraintes de prix et de livraison préconisées. Il répond à tous les critères de sélection envoyés par Eddy.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève choisit un fournisseur sans le justifier, ou choisit CÉRÉALES & CO sur la base du seul prix sans tenir compte des autres critères.",
+      2:"L'élève sélectionne FABRIQUE À VRAC mais avec 1 seul argument (ex : juste « meilleur score »).",
+      3:"L'élève sélectionne FABRIQUE À VRAC et justifie avec 2 ou 3 arguments issus du scoring (score 15, prix conforme, délai conforme, localisation Bordeaux).",
+      4:"L'élève sélectionne FABRIQUE À VRAC avec justification complète conforme au corrigé : meilleur score, respecte toutes les contraintes d'Eddy (prix, délai, qualité, local). Peut mentionner les raisons d'élimination des deux autres."
+    },
+    tips:{ 1:"Pour N2 : justifier le choix par au moins 1 critère objectif issu du tableau de scoring.", 2:"Pour N3 : citer 3 critères concrets (score 15, prix 5,81 € < 6 €, délai 4 j < 5 j, Bordeaux).", 3:"Pour N4 : formuler comme le corrigé — FABRIQUE À VRAC retenu car meilleur score ET répond à TOUS les critères d'Eddy. Bonus : expliquer l'élimination des deux autres." } },
+
+  { id:"3.1", mission:"M1", activity:"Activité 3 – Utiliser des outils d'aide à la décision", maxScore:2,
+    label:"Calculer le prix de vente HT d'un kilogramme de céréales au chocolat (Ressources A6 et A7).",
+    elements:"Méthode officielle (coefficient multiplicateur — ressource A6) :\n\n5,81 × 1,6747 = 9,73 € PV TTC\n9,73 / 1,055 = 9,22 € PV HT\n\n⚠️ La ressource A6 donne un coefficient multiplicateur net/brut = 1,6747. La méthode est : PA HT × coeff = PV TTC, puis PV TTC / (1 + TVA) = PV HT. TVA alimentaire = 5,5 %.",
+    levels:{
+      NT:"Aucun calcul réalisé.",
+      1:"L'élève tente un calcul mais confond PA HT et PV TTC, ou multiplie directement par un taux de marque sans utiliser le coefficient de la ressource A6.",
+      2:"L'élève applique le coefficient (5,81 × 1,6747 = 9,73 €) et s'arrête là sans convertir en HT, ou commet une erreur mineure dans la deuxième étape.",
+      3:"L'élève réalise les deux étapes avec une légère erreur de calcul ou d'arrondi mais la méthode est correcte et le résultat est proche de 9,22 €.",
+      4:"L'élève applique les deux étapes exactement : 5,81 × 1,6747 = 9,73 € PV TTC, puis 9,73 / 1,055 = 9,22 € PV HT. Résultat exact et démarche explicitée."
+    },
+    tips:{ 1:"Pour N2 : utiliser le coefficient multiplicateur de la ressource A6 : PV TTC = PA HT × 1,6747.", 2:"Pour N3 : convertir le PV TTC en PV HT en divisant par 1,055 (TVA 5,5% sur produits alimentaires).", 3:"Pour N4 : montrer les deux étapes clairement et obtenir exactement 9,22 € HT." } },
+
+  { id:"3.2", mission:"M1", activity:"Activité 3 – Utiliser des outils d'aide à la décision", maxScore:2,
+    label:"Calculer le taux de marque appliqué pour cette nouvelle référence.",
+    elements:"Réponse officielle :\n\nPV HT = 9,22 € | PA HT = 5,81 €\n9,22 – 5,81 = 3,41 €\n(3,41 / 9,22) × 100 = 36,98 %\n\nFormule : Taux de marque = (PV HT – PA HT) / PV HT × 100",
+    levels:{
+      NT:"Aucun calcul réalisé.",
+      1:"L'élève confond taux de marque et taux de marge (divise par le PA au lieu du PV). Formule : (PV-PA)/PA est incorrecte.",
+      2:"L'élève utilise la bonne formule (PV-PA)/PV mais avec des données incohérentes avec Q3.1, ou fait une erreur de calcul significative.",
+      3:"L'élève applique correctement (PV HT – PA HT) / PV HT × 100 avec les bonnes données et obtient un résultat proche de 36,98 % (légère erreur d'arrondi tolérée).",
+      4:"L'élève calcule exactement (9,22 – 5,81) / 9,22 × 100 = 36,98 %. Démarche complète, cohérente avec Q3.1, résultat exact."
+    },
+    tips:{ 1:"Pour N2 : la formule du TAUX DE MARQUE est (PV–PA) / PV × 100. Le diviseur est le PV, pas le PA (sinon c'est le taux de marge).", 2:"Pour N3 : utiliser PV HT = 9,22 € (résultat de Q3.1) et PA HT = 5,81 € (ressource A6).", 3:"Pour N4 : résultat exact 36,98 %, formule posée, données identifiées." } },
+
+  { id:"3.3", mission:"M1", activity:"Activité 3 – Utiliser des outils d'aide à la décision", maxScore:1,
+    label:"Commenter le résultat du taux de marque.",
+    elements:"Réponse officielle :\n\nHabituellement Eddy pratique un taux de marque entre 45 et 50 % mais pour répondre à l'enquête NPS et dans le but d'attirer plus de clients (notamment la tranche des 18-25 ans), il faut baisser le taux de marque (accepter la marge commerciale) afin d'avoir un prix de vente TTC plus attractif.",
+    levels:{
+      NT:"Aucun commentaire.",
+      1:"L'élève constate que le taux est inférieur à 45-50 % sans expliquer pourquoi. Ou affirme que le taux est bon sans justification.",
+      2:"L'élève note que le taux est inférieur à la pratique habituelle d'Eddy et évoque vaguement l'attractivité du prix, sans relier au NPS ou aux 18-25 ans.",
+      3:"L'élève explique qu'il faut accepter un taux de marque réduit (< 45-50 %) pour rendre le PV TTC plus attractif et attirer les 18-25 ans, en lien avec le frein prix du NPS.",
+      4:"Réponse complète conforme au corrigé : taux habituel 45-50 % vs taux retenu 36,98 %, décision stratégique justifiée par le NPS (frein prix), objectif d'attirer les 18-25 ans, marge commerciale réduite acceptée pour un PV TTC attractif."
+    },
+    tips:{ 1:"Pour N2 : mentionner la fourchette 45-50 % pratiquée habituellement par Eddy (ressource A7) et noter que 36,98 % est inférieur.", 2:"Pour N3 : relier le taux réduit au résultat de l'enquête NPS (frein prix à 52 %) et à l'objectif d'attirer les 18-25 ans.", 3:"Pour N4 : formuler comme dans le corrigé — c'est un choix VOULU pour avoir un PV TTC plus attractif." } },
+
+  // ─── MISSION 2 ────────────────────────────────────────────────────────────
+
+  { id:"4.1", mission:"M2", activity:"Activité 4 – Préparer l'atelier « petit déjeuner » dans le point de vente", maxScore:2,
+    label:"Relever les étapes et 2 avantages de la théâtralisation ponctuelle pour Day by Day (Ressource B1).",
+    elements:"Réponse officielle :\n\nDéfinition : animation en magasin, ou d'événement. Les outils utilisables dans le cadre de la théâtralisation sont nombreux et peuvent mobiliser les cinq sens des consommateurs afin de stimuler les actes d'achats. Elle rend le passage en magasin agréable, incite les consommateurs à parcourir le magasin, à flâner parmi les produits et les mettre en confiance.\n\nÉtapes (3) :\n1. Fixer le concept du point de vente\n2. Créer une ambiance globale\n3. La mise en valeur des produits\n\nAvantages (2 attendus parmi) : rend le passage en magasin agréable / incite à parcourir et flâner / stimule les actes d'achat / met les consommateurs en confiance.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève cite des éléments vagues hors ressource, ou confond théâtralisation permanente et ponctuelle.",
+      2:"L'élève relève 1 ou 2 étapes correctes et cite 1 avantage, ou relève les 3 étapes sans aucun avantage.",
+      3:"L'élève relève les 3 étapes correctes dans l'ordre (concept → ambiance → mise en valeur) et cite au moins 1 avantage précis issu du corrigé.",
+      4:"L'élève relève les 3 étapes dans l'ordre correct et cite 2 avantages distincts et précis issus du corrigé (rend le magasin agréable, incite à flâner, stimule les achats, met en confiance)."
+    },
+    tips:{ 1:"Pour N2 : 3 étapes issues de la ressource B1. Attention : il y en a 3, pas 4.", 2:"Pour N3 : les 3 étapes + 1 avantage formulé précisément.", 3:"Pour N4 : 3 étapes + 2 avantages distincts issus du corrigé officiel." } },
+
+  { id:"4.2", mission:"M2", activity:"Activité 4 – Préparer l'atelier « petit déjeuner » dans le point de vente", maxScore:2,
+    label:"Indiquer les facteurs d'ambiance respectant les recommandations des franchisés Day by Day, et associer les aux 5 sens (Ressource B2).",
+    elements:"Réponse officielle (tableau) :\n\n• Goût → Goûts et textures variées\n• Vue → Silos, mobilier, les couleurs\n• Ouïe → Pas de musique\n• Odorat → Odeurs naturelles des produits\n• Touché → Textures variées / températures\n\n⚠️ « Pas de musique » est un facteur d'ambiance VOULU par Day by Day (franchise), pas une absence d'information.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève cite des facteurs d'ambiance sans les associer aux sens, ou les associe de façon erronée.",
+      2:"L'élève propose 2 ou 3 couples facteur/sens corrects issus de la ressource B2.",
+      3:"L'élève propose 4 couples corrects sur 5, en associant correctement facteur et sens.",
+      4:"L'élève relève les 5 facteurs d'ambiance et les associe correctement aux 5 sens. Signale explicitement que « pas de musique » est un choix délibéré de la franchise."
+    },
+    tips:{ 1:"Pour N2 : utiliser le tableau de la ressource B2 — 5 lignes, 5 sens. Chaque facteur correspond à un sens.", 2:"Pour N3 : 4 associations correctes (facteur + sens).", 3:"Pour N4 : les 5 couples exacts + noter que l'absence de musique (ouïe) est une recommandation volontaire Day by Day." } },
+
+  { id:"4.3", mission:"M2", activity:"Activité 4 – Préparer l'atelier « petit déjeuner » dans le point de vente", maxScore:1,
+    label:"Identifier trois produits complémentaires aux céréales des univers de consommation Day by Day pour préparer l'atelier « petit déjeuner ».",
+    elements:"Réponse officielle :\n\nCafé, chocolat, biscuits secs, fruits secs.\n\n⚠️ Accepter toute réponse cohérente SAUF les produits frais (non vendus dans l'épicerie Day by Day).",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève cite des produits frais (lait, yaourt, jus d'orange…) qui ne sont pas dans l'assortiment d'une épicerie vrac Day by Day.",
+      2:"L'élève cite 1 ou 2 produits vrac cohérents avec la thématique petit déjeuner Day by Day.",
+      3:"L'élève cite 3 produits vrac cohérents, complémentaires aux céréales, sans produits frais (ex : café, chocolat, biscuits secs ou fruits secs).",
+      4:"L'élève cite 3 produits corrects issus de l'assortiment vrac Day by Day, en justifiant leur complémentarité avec les céréales dans le cadre de l'atelier petit déjeuner."
+    },
+    tips:{ 1:"Pour N2 : vérifier que les produits sont vendus en vrac (pas de frais). Les produits frais sont exclus.", 2:"Pour N3 : 3 produits issus de l'assortiment vrac, thématique petit déjeuner.", 3:"Pour N4 : justifier la complémentarité de chaque produit avec les céréales." } },
+
+  { id:"5.1", mission:"M2", activity:"Activité 5 – Communiquer sur l'atelier « petit déjeuner »", maxScore:2,
+    label:"Conseiller deux actions de communication non digitales et deux actions de communication digitales pour communiquer sur l'événement.",
+    elements:"Réponse officielle :\n\nNon digitales : Flyers/ISA (accepter boîtage), manifestations commerciales, publications dans la presse locale, phoning.\n\nDigitales : mailing, emailing, smsing, réseaux sociaux, newsletter, site internet.\n\n⚠️ Accepter toute réponse cohérente.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève ne distingue pas actions digitales et non digitales, ou cite 4 actions similaires (ex : 4 réseaux sociaux).",
+      2:"L'élève propose 1 non digitale et 1 digitale correctes, sans lien avec le public 18-25 ans.",
+      3:"L'élève propose 2 non digitales et 1 digitale (ou l'inverse), cohérentes avec le contexte Day by Day et le public cible.",
+      4:"L'élève propose 2 non digitales pertinentes (flyers, presse locale, boîtage…) et 2 digitales adaptées (réseaux sociaux, emailing, SMS, newsletter…). Toutes cohérentes avec Day by Day Bordeaux et les 18-25 ans."
+    },
+    tips:{ 1:"Pour N2 : distinguer clairement les deux catégories et proposer au moins 1 de chaque.", 2:"Pour N3 : 3 actions au total, bien réparties entre les deux catégories.", 3:"Pour N4 : 2+2, adaptées aux 18-25 ans et au contexte Bordeaux Day by Day." } },
+
+  { id:"5.2", mission:"M2", activity:"Activité 5 – Communiquer sur l'atelier « petit déjeuner »", maxScore:2,
+    label:"Sélectionner le réseau social le plus approprié aux attentes du responsable en justifiant la réponse (Ressource B3).",
+    elements:"Réponse officielle :\n\nInstagram : le public correspond à la cible et les fonctionnalités correspondent aux attentes d'Eddy.\n\nInstagram : 59 % des utilisateurs ont entre 16 et 29 ans. Nombre d'abonnés Day by Day : 6 128 alors que Snapchat est le réseau social le plus visité quotidiennement des 11-24 ans et le nombre d'abonnés Day by Day : 2 879 est inférieur à Instagram.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève choisit un réseau social non mentionné dans la ressource B3 (ex : TikTok, Facebook) sans argument issu des données.",
+      2:"L'élève choisit Instagram avec 1 seul argument issu de la ressource (ex : juste « plus d'abonnés »).",
+      3:"L'élève choisit Instagram et justifie avec 2 arguments issus de la ressource B3 (tranche d'âge 59 % / 16-29 ans, et nombre d'abonnés 6 128 vs 2 879).",
+      4:"L'élève choisit Instagram et justifie avec les deux arguments du corrigé : cible correspondante (59 % entre 16-29 ans) ET communauté plus large (6 128 vs 2 879 abonnés). Peut ajouter les fonctionnalités adaptées (call-to-action, hashtags)."
+    },
+    tips:{ 1:"Pour N2 : s'appuyer sur la ressource B3. Deux réseaux sont comparés : Instagram et Snapchat.", 2:"Pour N3 : citer les deux données chiffrées clés (59 % / 16-29 ans et 6 128 vs 2 879 abonnés).", 3:"Pour N4 : formuler comme le corrigé — Instagram car la cible correspond ET la communauté est plus importante." } },
+
+  { id:"5.3", mission:"M2", activity:"Activité 5 – Communiquer sur l'atelier « petit déjeuner »", maxScore:2,
+    label:"Lister les principaux éléments de la publication informative (post) à destination des clients potentiels pour générer du trafic dans l'unité commerciale.",
+    elements:"Éléments attendus (corrigé officiel) :\n\nDates et horaires de l'atelier petit déjeuner. Thématique : participation à dégustation de la nouvelle gamme de céréales au chocolat. Présence d'une nutritionniste. Lien call to action. Offre sur prochain achat – 10 %. Un hashtag : mot-clé #atelierpetitdéjeuner. Animation commerciale.\n\n⚠️ Accepter toute réponse cohérente.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève cite 1 ou 2 éléments très génériques, sans lien avec le contexte de l'atelier Day by Day.",
+      2:"L'élève cite 3 ou 4 éléments corrects mais oublie des éléments clés issus du corrigé (offre -10%, nutritionniste, hashtag ou call to action).",
+      3:"L'élève cite 5 ou 6 éléments pertinents dont les dates/horaires, la thématique, le call to action et au moins un autre élément du corrigé.",
+      4:"L'élève liste l'ensemble des éléments du corrigé : dates/horaires, thématique dégustation, nutritionniste, lien call to action, offre -10%, hashtag #atelierpetitdéjeuner. Réponse complète et structurée."
+    },
+    tips:{ 1:"Pour N2 : au moins 3 éléments précis liés à l'atelier Day by Day.", 2:"Pour N3 : 5 éléments dont le call to action et les dates/horaires.", 3:"Pour N4 : ne pas oublier l'offre -10%, la nutritionniste et le hashtag #atelierpetitdéjeuner." } },
+
+  { id:"6.1", mission:"M2", activity:"Activité 6 – Analyser les performances de l'atelier", maxScore:2,
+    label:"Analyser les performances de la publication (Ressource B6).",
+    elements:"Réponse officielle :\n\nGlobalement les résultats en termes de taux de réalisation sont mitigés mais l'objectif réalisé du taux de conversion est supérieur à l'objectif prévu, ce qui prouve l'impact positif de la publication.\n\nLe nombre de vues dépasse les objectifs, cependant le nombre de clics sur le lien d'inscription et le nombre d'inscriptions et de réservations n'atteignent pas les objectifs fixés par l'enseigne.\n\nLe taux de réalisation en termes de partages et d'inscription à la newsletter (+150 %) et le taux de réalisation en nombre de partages sont des données encourageantes car la publication a permis de collecter des profils et générer des nouveaux contacts si ces derniers ne sont pas abonnés à Instagram.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève lit les chiffres du tableau sans analyse ni comparaison aux objectifs. Exemple : « il y a eu 1 850 vues et 76 réservations ».",
+      2:"L'élève identifie 1 ou 2 indicateurs en positif et en négatif, mais sans structurer ni conclure sur l'impact global.",
+      3:"L'élève distingue les indicateurs atteints (vues, taux de conversion, partages/newsletter) et non atteints (clics, réservations), et formule une synthèse.",
+      4:"L'élève analyse tous les indicateurs en les comparant aux objectifs, conclut sur un bilan mitigé mais note que le taux de conversion est supérieur à l'objectif (preuve d'impact positif) et souligne les partages/newsletter (+150 %) comme données encourageantes."
+    },
+    tips:{ 1:"Pour N2 : comparer chaque indicateur à son objectif (ressource B6) et identifier au moins 1 positif + 1 négatif.", 2:"Pour N3 : formuler une synthèse globale incluant l'impact positif prouvé par le taux de conversion.", 3:"Pour N4 : mentionner les 3 dimensions du corrigé — bilan mitigé, taux de conversion > objectif, partages/newsletter encourageants pour la collecte de contacts." } },
+
+  { id:"6.2", mission:"M2", activity:"Activité 6 – Analyser les performances de l'atelier", maxScore:3,
+    label:"Mesurer la rentabilité de l'atelier « petit déjeuner » sur les 5 jours en calculant dans un tableau de bord les indicateurs : panier moyen, taux de participation, taux de transformation, CA HT, marge brute, coût de l'animation, résultat (marge nette). Arrondir à 2 chiffres après la virgule.",
+    elements:"Tableau de bord officiel :\n\n• Panier moyen : 3 544 / 94 = 37,70 €\n• Taux de participation : (76 / 78) × 100 = 97,43 %\n• Taux de transformation : (94 / 97) × 100 = 96,9 %\n• CA HT : 607+576+584+830+947 = 3 544 €\n• Marge de l'animation : 273+259+262+373+426 = 1 593 €\n• Coûts de l'animation : 56+572+850+398+380+135 = 2 391 €\n  (Démarque 56 € + Personnel 572 € + Nutritionniste 850 € + Matériel 398 € + Produits 380 € + Communication 135 €)\n• Résultat (marge nette) : 1 593 – 2 391 = –798 €\n\n⚠️ Taux de participation = réservations présentes / réservations totales (76/78). Bien distinct du taux de transformation.",
+    levels:{
+      NT:"Aucun calcul réalisé.",
+      1:"L'élève tente des calculs mais utilise des formules incorrectes ou mélange les indicateurs. Résultats incohérents.",
+      2:"L'élève calcule correctement 2 ou 3 indicateurs (ex : CA HT et marge) mais se trompe sur les taux ou le coût d'animation.",
+      3:"L'élève calcule correctement 4 ou 5 indicateurs sur 7. Peut confondre taux de participation (76/78) et taux de transformation (94/97).",
+      4:"L'élève calcule les 7 indicateurs exacts : panier moyen 37,70 €, taux participation 97,43 % (76/78), taux transformation 96,9 % (94/97), CA HT 3 544 €, marge 1 593 €, coûts 2 391 €, résultat –798 €. Présentation en tableau."
+    },
+    tips:{ 1:"Pour N2 : au moins CA HT (somme des 5 jours) et marge brute corrects.", 2:"Pour N3 : taux de participation = personnes présentes / réservations = 76/78 (pas 94/97).", 3:"Pour N4 : les 7 indicateurs corrects. Le coût d'animation = somme de 6 postes (B7) = 2 391 €." } },
+
+  { id:"6.3", mission:"M2", activity:"Activité 6 – Analyser les performances de l'atelier", maxScore:2,
+    label:"Rendre compte de la rentabilité de l'atelier « petit déjeuner ».",
+    elements:"Réponse officielle :\n\nLa communication digitale a été efficace puisque le taux de participation est de 97,43 %.\nCependant la rentabilité est négative : l'animation petit déjeuner a généré des pertes.\nLes coûts de l'animation sont trop importants.\nIl aurait été intéressant d'avoir plus d'invités mais la surface de vente est restreinte.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève conclut que l'atelier est rentable, ou cite seulement le résultat (-798 €) sans rédiger d'analyse.",
+      2:"L'élève conclut à la non-rentabilité (-798 €) mais ne développe pas les causes ni les éléments positifs.",
+      3:"L'élève conclut à la non-rentabilité, identifie les coûts trop importants comme cause principale, et mentionne le taux de participation élevé (97,43 %) comme point positif.",
+      4:"Réponse complète conforme au corrigé : taux de participation 97,43 % (communication efficace), rentabilité négative (pertes), coûts trop importants, contrainte de surface de vente. Réponse nuancée et structurée."
+    },
+    tips:{ 1:"Pour N2 : conclure explicitement à la perte (-798 €) et identifier les coûts trop importants.", 2:"Pour N3 : associer les deux dimensions — résultat financier négatif ET communication efficace (97,43%).", 3:"Pour N4 : ajouter la contrainte structurelle — surface de vente restreinte qui limite le nombre d'invités." } },
+
+  { id:"6.4", mission:"M2", activity:"Activité 6 – Analyser les performances de l'atelier", maxScore:2,
+    label:"Préconiser au moins deux axes d'amélioration pour une éventuelle reconduction de l'atelier « petit déjeuner » en proposant un outil d'évaluation qualitatif pour les futures animations et/ou événements commerciaux.",
+    elements:"Réponse officielle :\n\nOutil qualitatif : Enquête de satisfaction (Google Form), avis et témoignages déposés sur le site et les réseaux sociaux pour collecter les avis des participants.\n\nAxes d'amélioration (accepter toute réponse cohérente) :\n• Durée trop courte ?\n• Période mal choisie (l'hiver) ?\n• Faire des ateliers en visio ?\n• Enquête de satisfaction pour savoir si la nutritionniste a une plus-value.\n• Cette animation sur le long terme peut générer du trafic et être rentable.",
+    levels:{
+      NT:"Aucune réponse fournie.",
+      1:"L'élève propose des améliorations vagues sans lien avec les résultats. Aucun outil qualitatif.",
+      2:"L'élève propose 1 axe lié aux résultats et cite 1 outil qualitatif (ex : « questionnaire de satisfaction ») sans le décrire.",
+      3:"L'élève propose 2 axes cohérents avec l'analyse et cite 1 outil qualitatif avec une brève explication de son utilité.",
+      4:"L'élève propose au moins 2 axes précis et issus des résultats (durée, période, nutritionniste, format visio, long terme…) et propose un outil qualitatif opérationnel (Google Form, avis réseaux sociaux) en expliquant comment il sera utilisé pour les prochaines éditions."
+    },
+    tips:{ 1:"Pour N2 : 1 axe lié directement aux résultats de l'atelier (durée, période, coûts…) + nommer l'outil.", 2:"Pour N3 : 2 axes distincts + outil avec utilité décrite.", 3:"Pour N4 : axes issus du corrigé (durée, période, nutritionniste, visio, long terme) + outil opérationnel décrit dans son usage." } },
+
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+const corrections = {};
+let activeTab = "M1";
+let activeQ = "1.1";
+const TOTAL_MAX = QUESTIONS.reduce((s,q) => s + q.maxScore, 0);
+
+function getScore(level, maxScore) {
+  if (level === null || level === undefined) return 0;
+  if (level === "NT") return 0;
+  const n = parseInt(level);
+  if (maxScore === 3) return n===4?3 : n===3?2 : n===2?1 : 0.5;
+  if (maxScore === 1) return n===4?1 : n===3?0.75 : n===2?0.5 : 0.25;
+  return n===4?2 : n===3?1.5 : n===2?1 : 0.5;
+}
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function renderAll() {
+  renderTabs();
+  renderQuestions();
+  updateTopbar();
+  renderSummary();
+}
+
+function renderTabs() {
+  const el = document.getElementById('mission-tabs');
+  el.innerHTML = MISSIONS.map(m => {
+    const mQs = QUESTIONS.filter(q => q.mission === m.id);
+    const total = mQs.reduce((s,q) => s+q.maxScore, 0);
+    const scored = mQs.reduce((s,q) => s + (corrections[q.id]!==undefined ? getScore(corrections[q.id],q.maxScore) : 0), 0);
+    const answered = mQs.filter(q => corrections[q.id]!==undefined).length;
+    return `<button class="mission-tab ${activeTab===m.id?'active':''}" onclick="switchTab('${m.id}')">
+      <strong>${m.label}</strong>
+      <small>${m.title}</small>
+      <div class="tab-footer">
+        <span>${answered}/${mQs.length} questions</span>
+        <strong>${scored.toFixed(1)}/${total} pts</strong>
+      </div>
+    </button>`;
+  }).join('');
+}
+
+function renderQuestions() {
+  const container = document.getElementById('questions-container');
+  const mQs = QUESTIONS.filter(q => q.mission === activeTab);
+
+  // Group by activity
+  const byAct = {};
+  mQs.forEach(q => { if(!byAct[q.activity]) byAct[q.activity]=[]; byAct[q.activity].push(q); });
+
+  container.innerHTML = Object.entries(byAct).map(([act, qs]) => {
+    const answered = qs.filter(q => corrections[q.id]!==undefined).length;
+    return `<div class="activity-group">
+      <div class="activity-header">
+        <span>${act}</span>
+        <em>${answered}/${qs.length} traitées</em>
+      </div>
+      ${qs.map(q => renderQuestionCard(q)).join('')}
+    </div>`;
+  }).join('');
+}
+
+function renderQuestionCard(q) {
+  const level = corrections[q.id];
+  const scored = level !== undefined;
+  const meta = scored ? LEVEL_META[level] : null;
+  const score = scored ? getScore(level, q.maxScore) : null;
+  const isActive = activeQ === q.id;
+
+  const badgeBg = scored ? meta.color : '#e5e7eb';
+  const badgeText = scored ? meta.short : q.id;
+
+  const levelBadge = scored
+    ? `<span class="q-level-badge" style="background:${meta.bg};color:${meta.color};border:1px solid ${meta.border}">${meta.label}</span>`
+    : '';
+  const ptsLabel = scored
+    ? `<span class="q-pts">${score} / ${q.maxScore} pt${q.maxScore>1?'s':''}</span>`
+    : `<span class="q-pts" style="color:#bbb">— / ${q.maxScore} pt${q.maxScore>1?'s':''}</span>`;
+
+  const body = isActive ? `
+    <div class="q-body">
+      <details class="elements-box">
+        <summary>📋 Éléments attendus dans la réponse</summary>
+        <div class="elements-content">
+          ${q.elements.split('\n').map(l => `<p>${l}</p>`).join('')}
+        </div>
+      </details>
+      <p class="levels-label">Sélectionner le niveau de maîtrise :</p>
+      <div class="levels-grid">
+        ${['NT','1','2','3','4'].map(lk => renderLevelBtn(lk, level, q)).join('')}
+      </div>
+      ${scored && level!=='4' ? renderTip(q, level) : ''}
+    </div>` : '';
+
+  return `<div class="q-card ${isActive?'active':''} ${scored?'scored':''}" id="card-${q.id}">
+    <div class="q-header" onclick="toggleQ('${q.id}')">
+      <span class="q-badge" style="background:${badgeBg}">${badgeText}</span>
+      <div class="q-header-info">
+        <div class="q-header-top">
+          <span class="q-num">Q ${q.id}</span>
+          ${levelBadge}
+          ${ptsLabel}
+        </div>
+        <p class="q-label">${q.label}</p>
+      </div>
+      <span class="q-chevron">${isActive?'▲':'▼'}</span>
+    </div>
+    ${body}
+  </div>`;
+}
+
+function renderLevelBtn(lk, selected, q) {
+  const meta = LEVEL_META[lk];
+  const isSelected = selected === lk;
+  const shortBg = isSelected ? meta.color : meta.border;
+  const shortColor = isSelected ? '#fff' : meta.text;
+  const btnBg = isSelected ? meta.bg : '#fafafa';
+  const borderColor = isSelected ? meta.color : meta.border;
+  const shadow = isSelected ? `box-shadow:0 0 0 3px ${meta.color}33;` : '';
+  const scale = isSelected ? 'transform:scale(1.01);' : '';
+  const check = isSelected ? `<span class="level-check" style="color:${meta.color}">✓</span>` : '';
+
+  return `<button class="level-btn ${isSelected?'selected':''}"
+    style="border:2px solid ${borderColor};background:${btnBg};${shadow}${scale}"
+    onclick="selectLevel('${q.id}','${lk}')">
+    <div class="level-btn-top">
+      <span class="level-short" style="background:${shortBg};color:${shortColor}">${meta.short}</span>
+      <span class="level-name" style="color:${isSelected?meta.color:'#444'}">${meta.label}</span>
+      ${check}
+    </div>
+    <p class="level-desc" style="color:${isSelected?meta.text:'#666'}">${q.levels[lk]}</p>
+  </button>`;
+}
+
+function renderTip(q, level) {
+  const nextKey = level === 'NT' ? '1' : String(parseInt(level)+1);
+  const tip = q.tips?.[nextKey] || q.levels[nextKey];
+  if (!tip) return '';
+  return `<div class="level-tip">
+    <p><strong>💡 Pour atteindre le niveau supérieur : </strong>${tip}</p>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════
+function switchTab(id) {
+  activeTab = id;
+  const firstQ = QUESTIONS.find(q => q.mission === id);
+  if (firstQ) activeQ = firstQ.id;
+  renderAll();
+}
+
+function toggleQ(id) {
+  activeQ = activeQ === id ? null : id;
+  renderQuestions();
+  if (activeQ) {
+    setTimeout(() => {
+      const el = document.getElementById(`card-${activeQ}`);
+      if (el) el.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }, 50);
+  }
+}
+
+function selectLevel(qId, level) {
+  corrections[qId] = level;
+  updateTopbar();
+  renderSummary();
+  renderTabs();
+
+  // Re-render just this card + advance
+  const q = QUESTIONS.find(x => x.id === qId);
+  const card = document.getElementById(`card-${qId}`);
+  if (card) card.outerHTML = renderQuestionCard(q);
+  // Re-attach after outerHTML replacement
+  document.getElementById(`card-${qId}`)?.querySelector('.q-header')
+    ?.addEventListener('click', () => toggleQ(qId));
+
+  // Re-render the full question list to ensure consistency
+  renderQuestions();
+
+  showToast(`Q ${qId} → ${LEVEL_META[level].label}`);
+
+  // Auto-advance to next unanswered
+  const idx = QUESTIONS.findIndex(x => x.id === qId);
+  const next = QUESTIONS.find((x,i) => i > idx && corrections[x.id] === undefined);
+  if (next) {
+    setTimeout(() => {
+      if (next.mission !== activeTab) { activeTab = next.mission; }
+      activeQ = next.id;
+      renderAll();
+      setTimeout(() => {
+        const el = document.getElementById(`card-${next.id}`);
+        if (el) el.scrollIntoView({ behavior:'smooth', block:'center' });
+      }, 100);
+    }, 350);
+  }
+}
+
+function updateTopbar() {
+  const answered = Object.keys(corrections).length;
+  const total = QUESTIONS.length;
+  const totalScore = QUESTIONS.reduce((s,q) => s + (corrections[q.id]!==undefined ? getScore(corrections[q.id],q.maxScore) : 0), 0);
+  const note = Math.round((totalScore / TOTAL_MAX) * 20 * 10) / 10;
+
+  document.getElementById('prog-count').textContent = `${answered}/${total}`;
+  document.getElementById('prog-fill').style.width = `${Math.round(answered/total*100)}%`;
+  document.getElementById('score-val').textContent = note;
+}
+
+function toggleSummary() {
+  const p = document.getElementById('summary-panel');
+  p.classList.toggle('open');
+  const btn = document.querySelector('.btn-summary');
+  btn.textContent = p.classList.contains('open') ? 'Masquer synthèse' : 'Voir synthèse';
+  renderSummary();
+}
+
+function renderSummary() {
+  const totalScore = QUESTIONS.reduce((s,q) => s + (corrections[q.id]!==undefined ? getScore(corrections[q.id],q.maxScore) : 0), 0);
+  const note = Math.round((totalScore / TOTAL_MAX) * 20 * 10) / 10;
+
+  const cards = MISSIONS.map(m => {
+    const mQs = QUESTIONS.filter(q => q.mission===m.id);
+    const total = mQs.reduce((s,q)=>s+q.maxScore,0);
+    const scored = mQs.reduce((s,q)=>s+(corrections[q.id]!==undefined?getScore(corrections[q.id],q.maxScore):0),0);
+    const answered = mQs.filter(q=>corrections[q.id]!==undefined).length;
+    return `<div class="summary-card">
+      <div class="sc-label">${m.label}</div>
+      <div class="sc-score">${scored.toFixed(1)} <span>/ ${total} pts</span></div>
+      <div class="sc-sub">${answered}/${mQs.length} questions traitées</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('summary-cards').innerHTML = cards + `
+    <div class="summary-card green">
+      <div class="sc-label">Note sur 20</div>
+      <div class="sc-score">${note}</div>
+    </div>`;
+
+  document.getElementById('q-pills').innerHTML = QUESTIONS.map(q => {
+    const lv = corrections[q.id];
+    const meta = lv !== undefined ? LEVEL_META[lv] : null;
+    const style = meta
+      ? `background:${meta.bg};color:${meta.color}`
+      : 'background:rgba(255,255,255,0.1);color:#93c5fd';
+    return `<button class="q-pill" style="${style}"
+      onclick="goToQ('${q.id}')">
+      ${q.id} ${meta ? meta.short : '—'}
+    </button>`;
+  }).join('');
+}
+
+function goToQ(id) {
+  const q = QUESTIONS.find(x => x.id === id);
+  activeTab = q.mission;
+  activeQ = id;
+  document.getElementById('summary-panel').classList.remove('open');
+  document.querySelector('.btn-summary').textContent = 'Voir synthèse';
+  renderAll();
+  setTimeout(() => {
+    const el = document.getElementById(`card-${id}`);
+    if (el) el.scrollIntoView({ behavior:'smooth', block:'center' });
+  }, 100);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ═══════════════════════════════════════════
+// PDF EXPORT
+// ═══════════════════════════════════════════
+async function exportPDF() {
+  const answered = Object.keys(corrections).length;
+  if (answered === 0) { showToast('Aucune question corrigée !'); return; }
+
+  const btn = document.getElementById('btn-export');
+  btn.disabled = true;
+
+  const studentName = document.getElementById('student-input').value || 'Élève';
+
+  // Generate comments via Anthropic API
+  const comments = {};
+  const toProcess = QUESTIONS.filter(q => corrections[q.id] !== undefined);
+
+  for (let i = 0; i < toProcess.length; i++) {
+    const q = toProcess[i];
+    const level = corrections[q.id];
+    btn.textContent = `Commentaires… (${i+1}/${toProcess.length})`;
+    try {
+      comments[q.id] = await generateComment(q, level);
+    } catch(e) {
+      comments[q.id] = LEVEL_META[level].label + ' — ' + q.levels[level];
+    }
+  }
+
+  btn.textContent = 'Construction PDF…';
+  await buildPDF(studentName, comments);
+
+  btn.disabled = false;
+  btn.textContent = '📄 Exporter PDF élève';
+  showToast('PDF généré !');
+}
+
+async function generateComment(q, level) {
+  const meta = LEVEL_META[level];
+  const nextLevel = level === 'NT' ? '1' : level === '4' ? null : String(parseInt(level)+1);
+  const nextTip = nextLevel ? (q.tips?.[nextLevel] || q.levels[nextLevel]) : null;
+
+  const prompt = `Tu es un correcteur bienveillant d'un Bac Professionnel MCV.
+
+Question ${q.id} : ${q.label}
+Niveau obtenu : ${meta.label}
+Description : ${q.levels[level]}
+${nextTip ? `Pour progresser : ${nextTip}` : "Niveau maximal atteint."}
+
+Rédige un commentaire pédagogique de 3-4 phrases pour l'élève : ce qui est bien fait (ou ce qui manque), ce qu'il faut améliorer, sur un ton encourageant et précis. Réponds directement, sans guillemets.`;
+
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      model:"claude-sonnet-4-20250514",
+      max_tokens:1000,
+      messages:[{role:"user",content:prompt}]
+    })
+  });
+  const data = await resp.json();
+  return data.content?.[0]?.text || meta.label + ' — ' + q.levels[level];
+}
+
+async function buildPDF(studentName, comments) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const W=210, M=18, CW=W-M*2;
+  let y=0;
+
+  const C = {
+    dark:[15,41,64], mid:[26,82,118], accent:[46,117,182], light:[189,215,238],
+    NT:[192,57,43], N1:[211,84,0], N2:[183,149,11], N3:[30,132,73], N4:[26,82,118],
+    white:[255,255,255], gray:[120,120,120], lgray:[245,245,245],
+  };
+
+  function fill(c){ doc.setFillColor(...c); }
+  function draw(c){ doc.setDrawColor(...c); }
+  function tc(c){ doc.setTextColor(...c); }
+
+  function txt(text, x, yp, opts={}) {
+    const { sz=10, bold=false, color=C.dark, mw=null, align='left', italic=false } = opts;
+    doc.setFontSize(sz);
+    doc.setFont('helvetica', bold&&italic?'bolditalic' : bold?'bold' : italic?'italic' : 'normal');
+    tc(color);
+    if (mw) {
+      const lines = doc.splitTextToSize(String(text), mw);
+      doc.text(lines, x, yp, {align});
+      return lines.length * (sz * 0.38 + 1.2);
+    }
+    doc.text(String(text), x, yp, {align});
+    return sz * 0.38 + 1.2;
+  }
+
+  function newPage() {
+    doc.addPage(); y=22;
+    fill(C.dark); doc.rect(0,0,W,10,'F');
+    txt('BAC PRO MCV 2022 – Day by Day | Fiche de correction', M, 6.5, {sz:8, color:C.light});
+    txt(`Élève : ${studentName}`, W-M, 6.5, {sz:8, color:C.white, align:'right'});
+  }
+
+  function checkY(need=25) { if(y+need>278){ newPage(); } }
+
+  // ── HEADER PAGE 1
+  fill(C.dark); doc.rect(0,0,W,36,'F');
+  fill(C.accent); doc.rect(0,36,W,2,'F');
+  txt('BAC PROFESSIONNEL MÉTIERS DU COMMERCE ET DE LA VENTE', M, 12, {sz:13, bold:true, color:C.white});
+  txt('Épreuve E2 – Day by Day Bordeaux – Session 2022', M, 20, {sz:10, color:C.light});
+  txt(`Fiche de correction individuelle`, M, 27, {sz:9, color:[189,215,238], italic:true});
+  txt(`Élève : ${studentName}`, W-M, 20, {sz:10, bold:true, color:C.white, align:'right'});
+  y=44;
+
+  // ── SCORE SUMMARY BOX
+  const totalScore = QUESTIONS.reduce((s,q)=>s+(corrections[q.id]!==undefined?getScore(corrections[q.id],q.maxScore):0),0);
+  const note = Math.round((totalScore/TOTAL_MAX)*20*10)/10;
+  const answered = Object.keys(corrections).length;
+
+  fill([232,244,253]); draw(C.mid); doc.setLineWidth(0.5);
+  doc.roundedRect(M, y, CW, 20, 3, 3, 'FD');
+  txt(`Note estimée : ${note} / 20`, M+6, y+8, {sz:14, bold:true, color:C.mid});
+  txt(`Questions traitées : ${answered} / ${QUESTIONS.length}  |  Score brut : ${totalScore.toFixed(1)} / ${TOTAL_MAX} pts`, M+6, y+15, {sz:9, color:C.gray});
+  y+=28;
+
+  // ── QUESTIONS
+  let curMission=null, curActivity=null;
+
+  for (const q of QUESTIONS) {
+    const level = corrections[q.id];
+    if (level===undefined) continue;
+    const meta = LEVEL_META[level];
+    const lColor = C[level==='NT'?'NT':`N${level}`] || C.mid;
+    const comment = comments[q.id] || meta.label;
+
+    // Mission header
+    if (q.mission !== curMission) {
+      curMission=q.mission; curActivity=null;
+      checkY(16);
+      const mInfo = MISSIONS.find(m=>m.id===q.mission);
+      fill(C.mid); doc.rect(M, y, CW, 9, 'F');
+      txt(`${mInfo.label} – ${mInfo.title}`, M+4, y+6.2, {sz:9, bold:true, color:C.white});
+      y+=13;
+    }
+
+    // Activity header
+    if (q.activity !== curActivity) {
+      curActivity=q.activity;
+      checkY(10);
+      fill(C.light); doc.rect(M, y, CW, 7, 'F');
+      txt(q.activity, M+4, y+5, {sz:8.5, bold:true, color:C.mid});
+      y+=11;
+    }
+
+    // Estimate block height
+    const commentLines = doc.splitTextToSize(comment, CW-8);
+    const labelLines = doc.splitTextToSize(q.label, CW-8);
+    const blockH = 8 + labelLines.length*4.2 + 6 + commentLines.length*4.5 + 10;
+    checkY(blockH);
+
+    // Question label bar
+    fill([248,250,253]); draw([200,210,220]); doc.setLineWidth(0.3);
+    doc.roundedRect(M, y, CW, 6.5, 1, 1, 'FD');
+    txt(`Q ${q.id}`, M+4, y+4.8, {sz:9, bold:true, color:C.mid});
+
+    // Level badge
+    fill(lColor); doc.roundedRect(W-M-28, y+0.8, 26, 5, 1, 1, 'F');
+    txt(meta.label, W-M-15, y+4.8, {sz:7.5, bold:true, color:C.white, align:'center'});
+
+    // Score
+    const sc = getScore(level, q.maxScore);
+    txt(`${sc}/${q.maxScore} pt${q.maxScore>1?'s':''}`, W-M-56, y+4.8, {sz:8, bold:true, color:C.mid, align:'right'});
+    y+=9;
+
+    // Question text
+    tc(C.gray); doc.setFontSize(8); doc.setFont('helvetica','italic');
+    const lblH = txt(q.label, M+2, y+3.5, {sz:8, italic:true, color:C.gray, mw:CW-4});
+    y += lblH + 5;
+
+    // Comment box
+    const cBoxH = commentLines.length * 4.5 + 9;
+    fill([252,252,253]); draw(lColor); doc.setLineWidth(0.6);
+    doc.roundedRect(M, y, CW, cBoxH, 2, 2, 'FD');
+
+    // Side accent bar
+    fill(lColor);
+    doc.roundedRect(M, y, 3, cBoxH, 1, 1, 'F');
+
+    txt(comment, M+6, y+5, {sz:8.5, color:[40,40,40], mw:CW-8});
+    y += cBoxH + 8;
+  }
+
+  // ── FOOTER on all pages
+  const pageCount = doc.getNumberOfPages();
+  for (let i=1;i<=pageCount;i++){
+    doc.setPage(i);
+    tc(C.gray); doc.setFontSize(7.5);
+    doc.text(`Document pédagogique – Page ${i}/${pageCount} – Généré automatiquement`, W/2, 291, {align:'center'});
+  }
+
+  doc.save(`correction_${studentName.replace(/\s+/g,'_')}_daybyday_2022.pdf`);
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+renderAll();
+</script>
+</body>
+</html>
